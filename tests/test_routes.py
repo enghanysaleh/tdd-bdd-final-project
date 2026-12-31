@@ -25,6 +25,7 @@ Test cases can be run with the following:
     nosetests --stop tests/test_service.py:TestProductService
 """
 import os
+from urllib.parse import quote_plus
 import logging
 from decimal import Decimal
 from unittest import TestCase
@@ -178,3 +179,179 @@ class TestProductRoutes(TestCase):
         data = response.get_json()
         # logging.debug("data = %s", data)
         return len(data)
+
+    def test_get_product(self):
+        """It should Read a single Product"""
+        test_product = self._create_products(1)[0]
+
+        response = self.client.get(
+            f"{BASE_URL}/{test_product.id}"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+
+        self.assertEqual(
+            response.get_json(),
+            test_product.serialize()
+        )
+
+    def test_update_product(self):
+        """It should Update an existing Product"""
+        test_product = self._create_products(1)[0]
+        product_id = test_product.id
+
+        new_description = "Updated product description"
+        test_product.description = new_description
+
+        response = self.client.put(
+            f"{BASE_URL}/{product_id}",
+            json=test_product.serialize()
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+
+        self.assertEqual(
+            response.get_json()["description"],
+            new_description
+        )
+
+    def test_delete_product(self):
+        """It should Delete an existing Product"""
+        test_product = self._create_products(1)[0]
+        product_id = test_product.id
+
+        response = self.client.delete(
+            f"{BASE_URL}/{product_id}"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_204_NO_CONTENT
+        )
+
+        self.assertEqual(response.data, b"")
+
+        response = self.client.get(
+            f"{BASE_URL}/{product_id}"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND
+        )
+
+    def test_list_all_products(self):
+        """It should List all Products"""
+        self._create_products(5)
+
+        response = self.client.get(BASE_URL)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+
+        data = response.get_json()
+
+        self.assertIsInstance(data, list)
+        self.assertEqual(len(data), 5)
+
+    def test_list_by_name(self):
+        """It should List Products by Name"""
+        products = self._create_products(5)
+        name = products[0].name
+
+        response = self.client.get(
+            f"{BASE_URL}?name={quote_plus(name)}"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+
+        data = response.get_json()
+
+        expected_count = sum(
+            product.name == name for product in products
+        )
+
+        self.assertEqual(len(data), expected_count)
+
+        for product in data:
+            self.assertEqual(product["name"], name)
+
+    def test_list_by_category(self):
+        """It should List Products by Category"""
+        products = self._create_products(10)
+        category = products[0].category
+
+        response = self.client.get(
+            f"{BASE_URL}?category={category.name}"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+
+        data = response.get_json()
+
+        expected_count = sum(
+            product.category == category for product in products
+        )
+
+        self.assertEqual(len(data), expected_count)
+
+        for product in data:
+            self.assertEqual(product["category"], category.name)
+
+    def test_list_by_availability(self):
+        """It should List Products by Availability"""
+        products = self._create_products(10)
+        available = products[0].available
+
+        response = self.client.get(
+            f"{BASE_URL}?available={str(available).lower()}"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+
+        data = response.get_json()
+
+        expected_count = sum(
+            product.available == available for product in products
+        )
+
+        self.assertEqual(len(data), expected_count)
+
+        for product in data:
+            self.assertEqual(product["available"], available)
+
+    def test_method_not_allowed(self):
+        """It should return 405 for unsupported methods"""
+        response = self.client.patch(BASE_URL)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED
+        )
+
+    def test_update_product_not_found(self):
+        """It should return 404 when updating a missing product"""
+        response = self.client.put(
+            f"{BASE_URL}/0",
+            json=ProductFactory().serialize()
+        )
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND
+        )

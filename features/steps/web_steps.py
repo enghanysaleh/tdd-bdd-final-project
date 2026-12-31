@@ -132,3 +132,48 @@ def step_impl(context, element_name, text_string):
     )
     element.clear()
     element.send_keys(text_string)
+
+
+@when('I press the "{button}" button')
+def step_press_button(context, button):
+    """Press a button using its HTML ID"""
+    button_id = button.lower().replace(" ", "-") + "-btn"
+    element = WebDriverWait(context.driver, context.wait_seconds).until(
+        expected_conditions.element_to_be_clickable((By.ID, button_id))
+    )
+    element.click()
+
+
+@then('I should see the message "{message}"')
+def step_verify_message(context, message):
+    """Verify that a message is displayed"""
+    WebDriverWait(context.driver, context.wait_seconds).until(
+        lambda driver: message in driver.find_element(
+            By.TAG_NAME, "body"
+        ).text
+    )
+
+
+@then('I should see "{text}" in the results')
+def step_verify_results_present(context, text):
+    """Verify text exists in search results"""
+    WebDriverWait(context.driver, context.wait_seconds).until(
+        lambda driver: text in driver.find_element(
+            By.ID, "search_results"
+        ).text
+    )
+
+
+@then('I should not see "{text}" in the results')
+def step_verify_results_absent(context, text):
+    """Verify text does not exist in search results"""
+    results = context.driver.find_element(By.ID, "search_results")
+    assert text not in results.text
+
+
+@then('I should not see "{text}" in the "{element_name}" field')
+def step_verify_field_absent(context, text, element_name):
+    """Verify field does not contain text"""
+    element_id = ID_PREFIX + element_name.lower().replace(" ", "_")
+    element = context.driver.find_element(By.ID, element_id)
+    assert text not in element.get_attribute("value")
